@@ -152,9 +152,20 @@
       <label for="limit">하루 생성 한도 표시</label>
       <div class="inrow"><input id="limit" type="number" min="1" max="100000" inputmode="numeric"><span class="unit">회</span></div>
     </div>
+    <div class="f">
+      <label for="stySample">내 블로그 말투 샘플 <span class="opt">선택</span></label>
+      <small>평소 말투가 잘 드러나는 내 블로그 글 2~3개의 본문을 복사해 붙여 넣으세요. AI가 내용은 빼고 어조·친근한 표현·줄임말 습관만 따라 씁니다.</small>
+      <textarea id="stySample" rows="7" placeholder="블로그 글 본문을 그대로 붙여 넣기 (글 사이는 빈 줄로 구분)"></textarea>
+      <small id="styCnt"></small>
+    </div>
+    <div class="f">
+      <label for="styNote">말투 메모 <span class="opt">선택</span></label>
+      <small>꼭 지켰으면 하는 습관을 적으세요. 예: 첫 인사 문구, 자주 쓰는 맺음말, ㅎㅎ 사용 여부</small>
+      <textarea id="styNote" rows="3"></textarea>
+    </div>
 
     <div class="row">
-      <button class="btn p" type="button" id="saveKey">브라우저에 저장</button>
+      <button class="btn p" type="button" id="saveKey">설정 저장</button>
       <button class="btn" type="button" id="testKey">연결 테스트</button>
     </div>
     <div class="row">
