@@ -192,7 +192,9 @@ function update() {
   $('cnt').textContent = `필수 ${done}/${req.length}`;
   document.querySelectorAll('.f[data-f]').forEach(el => el.classList.toggle('empty', miss.some(f => f[0] === el.dataset.f)));
   $('miss').hidden = !miss.length;
-  $('miss').textContent = miss.length ? `아직 비어 있는 필수 항목: ${miss.map(f => f[1]).join(', ')}` : '';
+  $('miss').textContent = !miss.length ? '' : (st.kw[st.cat] || '').trim()
+    ? `비어 있는 항목(${miss.map(f => f[1]).join(', ')})은 AI가 핵심 키워드로 채워 씁니다.${TAX.has(st.cat) ? '' : ' 직접 경험은 빈칸으로 남깁니다.'}`
+    : `아직 비어 있는 필수 항목: ${miss.map(f => f[1]).join(', ')} — 핵심 키워드만 넣어도 AI가 채워 씁니다.`;
   $('sampleNote').hidden = !st.sample[st.cat];
   $('kw').placeholder = kwSuggest().join(', ') || '예: 서면 맛집';
   cur = build();
@@ -212,6 +214,9 @@ function drawAi() {
     : '<li class="empty">생성하면 SEO 제목 3개가 여기에 나옵니다.</li>';
   $('aiBody').value = a ? a.body : '';
   $('aiTags').textContent = a ? a.tags : '';
+  let sb = $('aiSrc'); if (!sb) { sb = document.createElement('div'); sb.id = 'aiSrc'; sb.className = 'note'; $('aiTags').after(sb) }
+  const ss = a && a.src || [];
+  sb.innerHTML = ss.length ? '<b>AI가 참고한 검색 출처</b><br>' + ss.map(([u, t]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`).join(' · ') : '';
   $('regenBtn').disabled = !a;
   $('copyAi').disabled = !a;
   if (!busy) setStatus(a ? `${new Date(a.at).toLocaleString('ko-KR')}에 ${a.model}로 생성한 글입니다.` : '');
@@ -278,14 +283,17 @@ function prompt(regen) {
   const prev = regen && aiOf() ? `\n[재생성]\n같은 입력으로 다시 씁니다. 이전 제목(${aiOf().titles.join(' / ')})과 다른 제목, 다른 도입부와 문장 구성을 쓰세요. 변형 번호: ${Math.random().toString(36).slice(2, 7)}` : '';
   const taxRule = TAX.has(st.cat) ? `
 - 세무사가 직접 쓰는 정보 글입니다. 내용은 정확하게, 말투는 아래 [말투] 지침을 따르세요.
-- 기간·세율·금액·조문 번호는 입력에 있는 것만 쓰고, 입력에 없는 숫자나 법령은 절대 만들지 마세요. 필요하면 "법령 확인 필요"라고 쓰세요.
-- 본문 끝에 "작성 기준일(${kd(v.base) || '작성일'}) 현재 법령 기준의 일반 안내이며 개별 사안은 전문가 상담이 필요하다"는 취지의 안내문을 넣고, 서명이 있으면 맨 끝에 그대로 붙이세요.` : `
+- 입력 항목에 있는 값은 그대로 쓰고, 비어 있는 내용은 핵심 키워드 주제에 맞춰 직접 채우세요.
+- 기간·세율·금액·한도·조문 번호는 Google 검색으로 확인한 ${kd(today())} 현재 시행 중인 내용만 쓰고, 근거 법령명과 조 번호를 밝히세요. 확실하지 않은 숫자는 쓰지 말거나 바로 뒤에 "(확인 필요)"를 붙이세요. 개정 전 수치와 섞지 마세요.
+- 본문 끝에 "작성 기준일(${kd(v.base) || kd(today())}) 현재 법령 기준의 일반 안내이며 개별 사안은 전문가 상담이 필요하다"는 취지의 안내문을 넣고, 서명이 있으면 맨 끝에 그대로 붙이세요.` : `
 - 직접 다녀온 후기입니다. 말투는 아래 [말투] 지침을 따르고, 과장 광고 표현은 쓰지 마세요.
-- 가격·영업시간·주소 등 사실 정보는 입력에 있는 것만 쓰세요. 없는 정보는 지어내지 마세요.`;
-  return `당신은 네이버 블로그 SEO에 능숙한 한국어 블로그 작가입니다. 아래 입력만 근거로 "${c.n}" 카테고리 블로그 글을 쓰세요.
+- 주소·영업시간·가격 같은 사실 정보는 입력에 있으면 그대로, 없으면 Google 검색으로 확인한 것만 쓰고 확실하지 않으면 "(확인 필요)"를 붙이세요.
+- 맛·분위기·느낌·동행 같은 직접 경험은 입력과 자유 메모에 있는 것만 쓰세요. 비어 있으면 그 자리에 "(직접 입력: 적을 내용 안내)" 줄을 남기고, 경험을 지어내지 마세요.`;
+  return `당신은 네이버 블로그 SEO에 능숙한 한국어 블로그 작가입니다. 아래 입력과 핵심 키워드를 바탕으로 "${c.n}" 카테고리 블로그 글을 쓰세요.
 
 [작성 규칙]
 - 본문 분량: 공백 제외 약 ${g}자 (±10%).
+- 입력 항목이 비어 있으면 핵심 키워드를 주제로 독자가 궁금해할 내용을 스스로 골라 글 전체를 구성하세요.
 - 메인 키워드 "${kws[0] || ''}"는 제목 앞쪽에 넣고, 본문 첫 3문장 안에 1회, 본문 전체에 자연스럽게 ${Math.max(SEO.mainKwMin[0], Math.round(g / SEO.mainKwEvery[0]))}~${Math.max(SEO.mainKwMin[1], Math.round(g / SEO.mainKwEvery[1]))}회 쓰세요.${kws.length > 1 ? `\n- 보조 키워드 ${kws.slice(1).map(k => `"${k}"`).join(', ')}는 각각 ${SEO.subKwCount[0]}~${SEO.subKwCount[1]}회 자연스럽게 쓰세요.` : ''}
 ${SEO.rules.map(r => '- ' + r).join('\n')}
 - 소제목은 ${SEO.headings[0]}~${SEO.headings[1]}개, 각 소제목 줄은 "■ "로 시작하세요(말투 메모나 샘플에 소제목 형식이 있으면 그 형식을 따르세요). 참고할 구성: ${sections}
@@ -355,7 +363,7 @@ async function streamGemini(body, onText, idleMs) {
       throw apiError(res.status, j.error && j.error.message || t.slice(0, 200) || res.statusText);
     }
     const rd = res.body.getReader(), dec = new TextDecoder();
-    let pend = '', text = '', finish = '', block = '';
+    let pend = '', text = '', finish = '', block = ''; const src = new Map();
     for (;;) {
       const {done, value} = await rd.read();
       if (done) break;
@@ -370,11 +378,12 @@ async function streamGemini(body, onText, idleMs) {
         if (j.promptFeedback && j.promptFeedback.blockReason) block = j.promptFeedback.blockReason;
         if (!c) continue;
         if (c.finishReason) finish = c.finishReason;
+        const gm = c.groundingMetadata; if (gm && gm.groundingChunks) for (const g of gm.groundingChunks) if (g.web && g.web.uri) src.set(g.web.uri, g.web.title || g.web.uri);
         const add = (c.content && c.content.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
         if (add) { text += add; onText(text) }
       }
     }
-    return {text, finish:block ? 'SAFETY' : finish, aborted:false};
+    return {text, finish:block ? 'SAFETY' : finish, aborted:false, src:[...src].slice(0, 10)};
   } catch (e) {
     if (e.name === 'AbortError') return {text:'', finish:'', aborted:true};
     throw e;
@@ -387,7 +396,7 @@ async function generate(regen) {
   const q = quota(), lim = +gs.limit || DEF_LIMIT;
   if (q.n >= lim) { setStatus(`오늘 생성 한도(${lim}회)에 도달했습니다. 자정 이후 다시 시도하세요.`, 'err'); return }
   const c = C[st.cat], v = vals();
-  if (!c.f.some(f => f[2] && String(v[f[0]] || '').trim())) { setStatus('필수 항목을 하나 이상 채운 뒤 생성하세요.', 'err'); return }
+  if (!(st.kw[st.cat] || '').trim() && !c.f.some(f => f[2] && String(v[f[0]] || '').trim())) { setStatus('핵심 키워드를 입력하거나 항목을 하나 이상 채운 뒤 생성하세요.', 'err'); return }
   busy = true; const cat = st.cat, t0 = Date.now();
   ['genBtn','regenBtn','copyAi'].forEach(id => $(id).disabled = true);
   setStatus('AI가 글을 구상하는 중입니다… 첫 문장이 나오기까지 20초~1분 걸릴 수 있습니다.', 'busy');
@@ -403,19 +412,22 @@ async function generate(regen) {
   };
   const prm = prompt(regen), gen = {maxOutputTokens:16384};
   try {
-    let r;
-    try {
-      r = await streamGemini({contents:[{role:'user',parts:[{text:prm}]}], generationConfig:{...gen, thinkingConfig:{thinkingLevel:'low'}}}, onText, 120000);
-    } catch (e) {
-      if (e.status === 400 && /think/i.test(e.raw || '')) r = await streamGemini({contents:[{role:'user',parts:[{text:prm}]}], generationConfig:gen}, onText, 120000);
-      else throw e;
+    let r; const opt = {think:true, search:true};
+    for (let k = 0; k < 3 && !r; k++) {
+      const body = {contents:[{role:'user',parts:[{text:prm}]}], generationConfig:{...gen, ...(opt.think ? {thinkingConfig:{thinkingLevel:'low'}} : {})}};
+      if (opt.search) body.tools = [{google_search:{}}];
+      try { r = await streamGemini(body, onText, 120000) } catch (e) {
+        if (e.status === 400 && opt.think && /think/i.test(e.raw || '')) { opt.think = false; continue }
+        if ((e.status === 400 || e.status === 403 || e.status === 429) && opt.search && /search|tool|ground/i.test(e.raw || '')) { opt.search = false; continue }
+        throw e;
+      }
     }
     const o = parseOut(r.text || last);
     if (r.finish === 'SAFETY') throw new Error('안전 정책으로 응답이 차단되었습니다. 입력을 바꿔 다시 시도하세요.');
     if (!o.body || o.body.replace(/\s/g, '').length < 200) {
       throw new Error(r.aborted ? '2분 동안 응답이 오지 않아 중단했습니다. 잠시 후 다시 시도하거나, 설정에서 모델을 gemini-3.5-flash-lite로 바꿔 보세요.' : '응답을 읽지 못했습니다. 재생성을 눌러 다시 시도하세요.');
     }
-    st.ai[cat] = {titles:o.titles, body:o.body, tags:tagStr(o.tags), photos:o.photos, at:Date.now(), model:gs.model};
+    st.ai[cat] = {titles:o.titles, body:o.body, tags:tagStr(o.tags), photos:o.photos, src:r.src || [], at:Date.now(), model:gs.model};
     save();
     busy = false;
     if (st.cat === cat) {
@@ -423,7 +435,7 @@ async function generate(regen) {
       const sec = Math.round((Date.now() - t0) / 1000);
       setStatus(r.aborted ? `응답이 중간에 끊겨 받은 부분까지만 저장했습니다 (${sec}초). 재생성을 권합니다.`
         : r.finish === 'MAX_TOKENS' ? '글이 길어 끝부분이 잘렸을 수 있습니다. 목표 글자수를 줄이거나 재생성하세요.'
-        : `생성했습니다 (${sec}초). 본문을 직접 다듬어도 글자수와 키워드 밀도가 바로 반영됩니다.`, r.aborted ? 'err' : '');
+        : `생성했습니다 (${sec}초).${opt.search ? '' : ' (이번에는 검색 없이 썼습니다)'}${TAX.has(cat) ? ' 기간·세율·조문과 "(확인 필요)" 표시는 발행 전에 꼭 법령으로 확인하세요.' : /\(직접 입력/.test(o.body) ? ' "(직접 입력: …)" 자리에 직접 경험을 채워 주세요.' : ''}`, r.aborted ? 'err' : '');
     }
   } catch (e) {
     busy = false;
