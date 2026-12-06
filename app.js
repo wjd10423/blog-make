@@ -248,16 +248,33 @@ function drawStats() {
 let busy = false;
 function setStatus(msg, kind) { const s = $('status'); s.textContent = msg; s.className = 'status' + (kind ? ' ' + kind : '') }
 
+/* 말투 학습: 설정 창에 붙여 넣은 내 블로그 글 샘플과 말투 메모 (이 브라우저에만 저장) */
+const SKEY = 'nblog-style';
+let sty = Object.assign({sample:'', note:''}, load(SKEY, {}));
+function styleBlock() {
+  const base = `
+[말투]
+- 사람이 직접 쓴 블로그 글처럼 자연스럽게 쓰세요. 독자에게 말을 건네듯 구어체로, 짧은 문장과 긴 문장을 섞고, "그런데", "사실", "그래서" 같은 연결어로 흐름을 이어 가세요.
+- 번호·불릿을 줄줄이 늘어놓는 나열식은 피하고, 대부분 이야기하듯 문단으로 풀어 쓰세요. 서류 목록처럼 꼭 정리가 필요한 곳만 짧게 정리하세요.
+- AI가 쓴 티가 나는 표현은 쓰지 마세요: "~에 대해 알아보겠습니다", "결론적으로", "다양한", "~하는 것이 중요합니다"의 반복, "여러분" 남발, 소제목마다 똑같은 문장 틀.
+- SEO 규칙(분량·키워드 횟수·소제목)은 지키되, 키워드가 들어간 문장도 어색하지 않게 쓰세요.`;
+  const note = sty.note.trim() ? `\n- 말투 메모(꼭 따름): ${sty.note.trim().replace(/\n+/g, ' / ')}` : '';
+  const sample = sty.sample.trim()
+    ? `\n- 아래 [내 블로그 글 샘플]은 이 블로그 주인이 직접 쓴 글입니다. 내용은 가져오지 말고 어조, 존댓말 수준, 자주 쓰는 표현, 줄임말, 감탄사, ㅎㅎ·이모티콘 같은 표기, 문장 끝맺음, 첫인사와 마무리 습관을 분석해 그대로 따라 쓰세요. 샘플 말투가 위 지침과 다르면 샘플을 우선하세요.\n\n[내 블로그 글 샘플]\n${sty.sample.trim().slice(0, 6000)}\n[샘플 끝]`
+    : '\n- 말투 샘플이 없으니 친근한 존댓말(~해요, ~거든요, ~더라고요)을 기본으로 쓰세요.';
+  return base + note + sample;
+}
+
 function prompt(regen) {
   const c = C[st.cat], v = vals(), kws = kwList(), g = goalOf();
   const data = Object.fromEntries(c.f.map(([k, l, , , t]) => [l, t === 'date' ? kd(v[k]) : (v[k] || '')]).filter(([, x]) => String(x).trim()));
   const sections = c.s.filter(s => s[0]).map(s => s[0]).join(' / ');
   const prev = regen && aiOf() ? `\n[재생성]\n같은 입력으로 다시 씁니다. 이전 제목(${aiOf().titles.join(' / ')})과 다른 제목, 다른 도입부와 문장 구성을 쓰세요. 변형 번호: ${Math.random().toString(36).slice(2, 7)}` : '';
   const taxRule = TAX.has(st.cat) ? `
-- 세무사가 쓰는 전문 정보 글입니다. 정확하고 신뢰감 있는 말투(합니다체)로 쓰세요.
+- 세무사가 직접 쓰는 정보 글입니다. 내용은 정확하게, 말투는 아래 [말투] 지침을 따르세요.
 - 기간·세율·금액·조문 번호는 입력에 있는 것만 쓰고, 입력에 없는 숫자나 법령은 절대 만들지 마세요. 필요하면 "법령 확인 필요"라고 쓰세요.
 - 본문 끝에 "작성 기준일(${kd(v.base) || '작성일'}) 현재 법령 기준의 일반 안내이며 개별 사안은 전문가 상담이 필요하다"는 취지의 안내문을 넣고, 서명이 있으면 맨 끝에 그대로 붙이세요.` : `
-- 직접 경험한 후기 말투(해요체와 합니다체를 자연스럽게)로 쓰세요. 과장 광고 표현은 쓰지 마세요.
+- 직접 다녀온 후기입니다. 말투는 아래 [말투] 지침을 따르고, 과장 광고 표현은 쓰지 마세요.
 - 가격·영업시간·주소 등 사실 정보는 입력에 있는 것만 쓰세요. 없는 정보는 지어내지 마세요.`;
   return `당신은 네이버 블로그 SEO에 능숙한 한국어 블로그 작가입니다. 아래 입력만 근거로 "${c.n}" 카테고리 블로그 글을 쓰세요.
 
@@ -269,6 +286,7 @@ ${SEO.rules.map(r => '- ' + r).join('\n')}
 - 각 소제목 아래 사진이 들어갈 자리에 "[사진: 찍을 장면 설명]" 줄을 ${SEO.photosPerSection[0]}~${SEO.photosPerSection[1]}개 넣으세요.
 - 마크다운 기호(#, **, -)는 쓰지 말고, 네이버 에디터에 그대로 붙여 넣을 수 있는 일반 텍스트로 쓰세요. 문단 사이는 빈 줄 하나.${taxRule}
 - 자유 메모에 말투·강조 요청이 있으면 따르세요.
+${styleBlock()}
 
 [입력 항목]
 ${JSON.stringify(data, null, 1)}
@@ -428,14 +446,18 @@ function drawDot() { $('dot').classList.toggle('on', !!gs.key); $('dot').title =
 function openSettings() {
   $('apiKey').value = gs.key; $('apiKey').type = 'password'; $('showKey').textContent = '보기';
   $('model').value = gs.model; $('limit').value = gs.limit;
+  $('stySample').value = sty.sample; $('styNote').value = sty.note; drawStyCnt();
   setMsg(gs.key ? '이 브라우저에 키가 저장되어 있습니다.' : '저장된 키가 없습니다.');
   if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
 }
 function readSet() { return {key:$('apiKey').value.trim(), model:$('model').value.trim() || DEF_MODEL, limit:Math.max(1, +$('limit').value || DEF_LIMIT)} }
 $('openSet').addEventListener('click', openSettings);
+function drawStyCnt() { const n = $('stySample').value.trim().length; $('styCnt').textContent = n ? `${n.toLocaleString()}자 입력됨${n > 6000 ? ' (앞 6,000자만 사용)' : ''}` : '아직 샘플이 없습니다' }
+$('stySample').addEventListener('input', drawStyCnt);
 $('showKey').addEventListener('click', () => { const i = $('apiKey'), s = i.type === 'password'; i.type = s ? 'text' : 'password'; $('showKey').textContent = s ? '숨기기' : '보기' });
 $('saveKey').addEventListener('click', () => {
   gs = readSet();
+  sty = {sample:$('stySample').value, note:$('styNote').value}; put(SKEY, sty);
   const ok = put(GKEY, gs);
   setMsg(ok ? '이 브라우저에 저장했습니다. 다른 곳으로는 보내지 않습니다.' : '저장하지 못했습니다. 브라우저의 사이트 데이터 저장이 꺼져 있는지 확인하세요.', ok ? '' : 'err');
   drawDot(); drawQuota();
