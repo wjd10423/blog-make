@@ -70,6 +70,24 @@ const C = {
 const ORDER = ['food','cafe','trip','tax','law'];
 const TAX = new Set(['tax','law']);
 
+/* ===== SEO 점검 기준 (2달마다 예약 작업이 최신 기준을 조사해 이 묶음만 갱신) ===== */
+const SEO = {
+  updated: '2026-12-06',                 // 기준 갱신일
+  note: '초기 설정',                      // 갱신 요약 한 줄
+  titleLen: [25, 40],                    // 제목 글자수 범위
+  density: {low: 0.5, high: 3},          // 키워드 밀도(%) 적정 범위
+  mainKwEvery: [500, 350],               // 메인 키워드: 본문 N자마다 1회 (최소, 최대 횟수 계산)
+  mainKwMin: [4, 6],                     // 메인 키워드 최소 횟수 하한
+  subKwCount: [2, 3],                    // 보조 키워드 횟수
+  headings: [4, 7],                      // 소제목 개수
+  photosPerSection: [1, 2],              // 소제목당 [사진] 자리
+  goals: {food: 2800, cafe: 2500, trip: 3000, tax: 2000, law: 3000}, // 목표 글자수(공백 제외)
+  rules: [                               // AI 작성 규칙에 추가되는 최신 기준
+    '키워드를 억지로 반복하지 말고 문장 흐름을 우선하세요.'
+  ]
+};
+/* ===== SEO 점검 기준 끝 ===== */
+
 /* ---------- 저장소 ---------- */
 const KEY = 'nblog-helper-v2', GKEY = 'nblog-gemini', QKEY = 'nblog-quota';
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d } catch (e) { return d } };
@@ -90,7 +108,7 @@ const kd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m 
 const nights = s => (/\d+박\s*\d+일/.exec(s || '') || [''])[0];
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}` };
 const vals = () => st.v[st.cat] || (st.v[st.cat] = {});
-const goalOf = () => +st.goal[st.cat] || C[st.cat].goal;
+const goalOf = () => +st.goal[st.cat] || SEO.goals[st.cat] || C[st.cat].goal;
 const kwSuggest = () => [...new Set(C[st.cat].kw(vals()).map(x => x.trim()).filter(Boolean))].slice(0, 3);
 const kwList = () => { const raw = (st.kw[st.cat] || '').trim(); return (raw ? raw.split(',') : kwSuggest()).map(x => x.trim()).filter(Boolean) };
 
@@ -216,11 +234,12 @@ function drawStats() {
   bar.className = r > 1.15 ? 'over' : r >= 0.9 ? 'good' : '';
   $('cSub').textContent = `공백 포함 ${all.toLocaleString()}자 · 목표 ${g.toLocaleString()}자${no ? ` (${Math.round(r * 100)}%)` : ''}`;
   const flat = t.replace(/\s/g, '');
+  const lbl = document.querySelectorAll('.stat .sh small')[1]; if (lbl) { lbl.textContent = `기준 ${SEO.updated}`; lbl.title = SEO.note }
   $('kws').innerHTML = kwList().map((k, i) => {
     const kk = k.replace(/\s/g, ''), n = kk && flat ? flat.split(kk).length - 1 : 0;
     const d = flat.length ? n * kk.length / flat.length * 100 : 0;
-    const cls = !n ? 'lo' : d > 3 ? 'hi' : d >= 0.5 ? 'ok' : 'lo';
-    const tip = !n ? '없음' : d > 3 ? '과다' : d >= 0.5 ? '적정' : '낮음';
+    const cls = !n ? 'lo' : d > SEO.density.high ? 'hi' : d >= SEO.density.low ? 'ok' : 'lo';
+    const tip = !n ? '없음' : d > SEO.density.high ? '과다' : d >= SEO.density.low ? '적정' : '낮음';
     return `<li><span>${i ? '' : '메인 '}${esc(k)}</span><b class="${cls}">${n}회 · ${d.toFixed(1)}% ${tip}</b></li>`;
   }).join('') || '<li><span>키워드를 입력하세요</span></li>';
 }
@@ -244,10 +263,10 @@ function prompt(regen) {
 
 [작성 규칙]
 - 본문 분량: 공백 제외 약 ${g}자 (±10%).
-- 메인 키워드 "${kws[0] || ''}"는 제목 앞쪽에 넣고, 본문 첫 3문장 안에 1회, 본문 전체에 자연스럽게 ${Math.max(4, Math.round(g / 500))}~${Math.max(6, Math.round(g / 350))}회 쓰세요.${kws.length > 1 ? `\n- 보조 키워드 ${kws.slice(1).map(k => `"${k}"`).join(', ')}는 각각 2~3회 자연스럽게 쓰세요.` : ''}
-- 키워드를 억지로 반복하지 말고 문장 흐름을 우선하세요.
-- 소제목은 4~7개, 각 소제목 줄은 "■ "로 시작하세요. 참고할 구성: ${sections}
-- 각 소제목 아래 사진이 들어갈 자리에 "[사진: 찍을 장면 설명]" 줄을 1~2개 넣으세요.
+- 메인 키워드 "${kws[0] || ''}"는 제목 앞쪽에 넣고, 본문 첫 3문장 안에 1회, 본문 전체에 자연스럽게 ${Math.max(SEO.mainKwMin[0], Math.round(g / SEO.mainKwEvery[0]))}~${Math.max(SEO.mainKwMin[1], Math.round(g / SEO.mainKwEvery[1]))}회 쓰세요.${kws.length > 1 ? `\n- 보조 키워드 ${kws.slice(1).map(k => `"${k}"`).join(', ')}는 각각 ${SEO.subKwCount[0]}~${SEO.subKwCount[1]}회 자연스럽게 쓰세요.` : ''}
+${SEO.rules.map(r => '- ' + r).join('\n')}
+- 소제목은 ${SEO.headings[0]}~${SEO.headings[1]}개, 각 소제목 줄은 "■ "로 시작하세요. 참고할 구성: ${sections}
+- 각 소제목 아래 사진이 들어갈 자리에 "[사진: 찍을 장면 설명]" 줄을 ${SEO.photosPerSection[0]}~${SEO.photosPerSection[1]}개 넣으세요.
 - 마크다운 기호(#, **, -)는 쓰지 말고, 네이버 에디터에 그대로 붙여 넣을 수 있는 일반 텍스트로 쓰세요. 문단 사이는 빈 줄 하나.${taxRule}
 - 자유 메모에 말투·강조 요청이 있으면 따르세요.
 
@@ -261,7 +280,7 @@ ${prev}
 [출력 형식]
 아래 네 구역을 이 순서대로, 구역 이름 줄을 그대로 써서 출력하세요. 다른 설명은 붙이지 마세요.
 [제목]
-SEO 제목 3개, 한 줄에 하나 (각 25~40자)
+SEO 제목 3개, 한 줄에 하나 (각 ${SEO.titleLen[0]}~${SEO.titleLen[1]}자)
 [본문]
 본문 전체
 [태그]
