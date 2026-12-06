@@ -44,7 +44,7 @@ const C = {
   g:['여행','국내여행','여행코스'],gk:['place'],
   tips:['입장료·운영시간이 최신인지 확인했다','경비는 인원 기준을 함께 적었다','숙소·업체 협찬이면 표시했다'],
   ex:{place:'경남 통영',period:'2026.11.21~11.22 (1박 2일)',with:'가족 4명',move:'자가용, 부산에서 약 1시간 30분',stay:'강구안 근처 숙소',course:'동피랑 벽화마을\n중앙시장 점심\n통영 케이블카\n달아공원 일몰',cost:'교통 4만 / 숙박 15만 / 식비 12만 / 입장료 6만 원 (4인)',tip:'케이블카는 주말 오전에 줄이 길어 일찍 가는 편이 좋습니다.\n중앙시장 주변은 주차가 어려워 공영주차장 이용을 권합니다.',review:'바다 보며 천천히 걷기 좋은 1박 2일 코스였습니다.'}},
- tax:{n:'세무정보',goal:3000,d:'신고기간·대상·제출자료·주의사항은 빠짐없이, 기준일과 근거 법령은 반드시 함께 적으세요.',
+ tax:{n:'세무정보',goal:2000,d:'신고기간·대상·제출자료·주의사항은 빠짐없이, 기준일과 근거 법령은 반드시 함께 적으세요.',
   f:[['topic','주제(세목)',1,'예: 2026년 귀속 종합소득세 신고'],['period','신고·납부 기간',1,'예: 2027년 5월 1일 ~ 5월 31일','area'],['who','신고 대상자',1,'예: 사업소득·근로 외 소득이 있는 개인','area'],['docs','제출(준비) 자료',1,'한 줄에 하나씩','area'],['caution','신고 시 주의할 점',1,'한 줄에 하나씩','area'],['penalty','가산세·불이익',0,'예: 무신고가산세 20%','area'],['saving','절세 팁',0,'한 줄에 하나씩','area'],['law','관련 법령 근거',0,'예: 소득세법 제70조'],['base','작성 기준일',1,'','date'],['sign','글 하단 서명',0,'예: '+SIGN]],
   s:[['신고·납부 기간',['period']],['누가 신고하나요',['who']],['준비할 서류',['docs']],['신고할 때 주의할 점',['caution']],['놓치면 생기는 불이익',['penalty']],['절세 포인트',['saving']],['관련 법령',['law']]],
   ph:[['대표 썸네일','제목 문구를 크게 넣은 1:1 이미지 (예: "종합소득세 5월 신고 총정리")'],['신고기간 달력','신고·납부 마감일에 표시한 달력 이미지'],['대상자 구분표','누가 신고해야 하는지 한눈에 보이는 표'],['준비서류 체크리스트','체크박스 형태의 서류 목록 이미지'],['홈택스 화면 캡처','신고 메뉴 위치를 화살표로 표시, 성명·주민번호 등 개인정보는 반드시 가림'],['가산세 비교표','무신고·과소신고·납부지연 가산세를 표로'],['상담 안내 배너','사무실 연락처와 상담 가능 시간']],
@@ -259,33 +259,83 @@ ${(st.memo[st.cat] || '').trim() || '(없음)'}
 ${prev}
 
 [출력 형식]
-아래 JSON 하나만 출력하세요. 다른 설명은 붙이지 마세요.
-{"titles":["SEO 제목 3개, 각 25~40자"],"body":"본문 전체 (줄바꿈은 \\n)","tags":["# 없이 태그 10개"],"photos":[{"section":"소제목 또는 장면 이름","shot":"구체적인 촬영 방법"}]}`;
+아래 네 구역을 이 순서대로, 구역 이름 줄을 그대로 써서 출력하세요. 다른 설명은 붙이지 마세요.
+[제목]
+SEO 제목 3개, 한 줄에 하나 (각 25~40자)
+[본문]
+본문 전체
+[태그]
+# 없이 태그 10개를 쉼표로 구분
+[촬영]
+한 줄에 하나씩 "소제목 또는 장면 | 구체적인 촬영 방법"`;
 }
 
-function parseJSON(text) {
-  try { return JSON.parse(text) } catch (e) {}
-  const a = text.indexOf('{'), b = text.lastIndexOf('}');
-  if (a >= 0 && b > a) { try { return JSON.parse(text.slice(a, b + 1)) } catch (e) {} }
-  return null;
-}
-
-async function callGemini(body, signal) {
-  const res = await fetch(API + encodeURIComponent(gs.model || DEF_MODEL) + ':generateContent', {
-    method:'POST', signal, referrerPolicy:'no-referrer', credentials:'omit',
-    headers:{'Content-Type':'application/json','x-goog-api-key':gs.key},
-    body:JSON.stringify(body)
-  });
-  const j = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const m = j.error && j.error.message || res.statusText;
-    if (res.status === 400 && /API key/i.test(m)) throw new Error('API 키가 올바르지 않습니다. AI 연결 설정에서 확인하세요.');
-    if (res.status === 403) throw new Error('이 키로는 Gemini API를 쓸 수 없습니다. 키 권한을 확인하세요. (' + m + ')');
-    if (res.status === 404) throw new Error(`모델 "${gs.model}"을 찾을 수 없습니다. AI 연결 설정에서 모델 이름을 바꾸세요.`);
-    if (res.status === 429) throw new Error('요청 한도를 넘었습니다. 잠시 후 다시 시도하세요. (' + m + ')');
-    throw new Error(`오류 ${res.status}: ${m}`);
+/* 스트리밍 응답을 [제목] [본문] [태그] [촬영] 구역으로 나눔 */
+function parseOut(text) {
+  const o = {titles:[], body:'', tags:[], photos:[]}, map = {'제목':'t','본문':'b','태그':'g','촬영':'p'};
+  let cur = null; const buf = {t:[], b:[], g:[], p:[]};
+  for (const ln of String(text).replace(/\r/g, '').split('\n')) {
+    const m = /^\s*\[(제목|본문|태그|촬영)\]\s*$/.exec(ln);
+    if (m) { cur = map[m[1]]; continue }
+    if (cur) buf[cur].push(ln);
   }
-  return j;
+  o.titles = buf.t.map(x => x.replace(/^\s*(\d+[.)]|[-·•])\s*/, '').trim()).filter(Boolean).slice(0, 3);
+  o.body = buf.b.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  o.tags = buf.g.join(',').split(/[,\n]/).map(x => x.replace(/#/g, '').trim()).filter(Boolean);
+  o.photos = buf.p.map(x => x.replace(/^\s*(\d+[.)]|[-·•])\s*/, '').split('|')).filter(x => x[0] && x[0].trim()).map(x => ({section:x[0].trim(), shot:(x.slice(1).join('|') || '').trim()})).slice(0, 15);
+  o.started = cur !== null;
+  return o;
+}
+
+function apiError(status, m) {
+  if (status === 400 && /API key/i.test(m)) return new Error('API 키가 올바르지 않습니다. AI 연결 설정에서 확인하세요.');
+  if (status === 403) return new Error('이 키로는 Gemini API를 쓸 수 없습니다. 키 권한을 확인하세요. (' + m + ')');
+  if (status === 404) return new Error(`모델 "${gs.model}"을 찾을 수 없습니다. AI 연결 설정에서 모델 이름을 바꾸세요.`);
+  if (status === 429) return new Error('요청 한도를 넘었습니다. 잠시 후 다시 시도하세요. (' + m + ')');
+  const e = new Error(`오류 ${status}: ${m}`); e.status = status; e.raw = m; return e;
+}
+
+/* SSE 스트리밍 호출. onText(누적 텍스트)를 조각이 올 때마다 부름. 조각이 idleMs 동안 없으면 중단 */
+async function streamGemini(body, onText, idleMs) {
+  const ctl = new AbortController(); let idle;
+  const kick = () => { clearTimeout(idle); idle = setTimeout(() => ctl.abort(), idleMs) };
+  kick();
+  try {
+    const res = await fetch(API + encodeURIComponent(gs.model || DEF_MODEL) + ':streamGenerateContent?alt=sse', {
+      method:'POST', signal:ctl.signal, referrerPolicy:'no-referrer', credentials:'omit',
+      headers:{'Content-Type':'application/json','x-goog-api-key':gs.key},
+      body:JSON.stringify(body)
+    });
+    if (!res.ok) {
+      const t = await res.text().catch(() => '');
+      let j = {}; try { j = JSON.parse(t) } catch (e) {} if (Array.isArray(j)) j = j[0] || {};
+      throw apiError(res.status, j.error && j.error.message || t.slice(0, 200) || res.statusText);
+    }
+    const rd = res.body.getReader(), dec = new TextDecoder();
+    let pend = '', text = '', finish = '', block = '';
+    for (;;) {
+      const {done, value} = await rd.read();
+      if (done) break;
+      kick();
+      pend += dec.decode(value, {stream:true});
+      let i;
+      while ((i = pend.indexOf('\n')) >= 0) {
+        const ln = pend.slice(0, i).trim(); pend = pend.slice(i + 1);
+        if (!ln.startsWith('data:')) continue;
+        let j; try { j = JSON.parse(ln.slice(5).trim()) } catch (e) { continue }
+        const c = j.candidates && j.candidates[0];
+        if (j.promptFeedback && j.promptFeedback.blockReason) block = j.promptFeedback.blockReason;
+        if (!c) continue;
+        if (c.finishReason) finish = c.finishReason;
+        const add = (c.content && c.content.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+        if (add) { text += add; onText(text) }
+      }
+    }
+    return {text, finish:block ? 'SAFETY' : finish, aborted:false};
+  } catch (e) {
+    if (e.name === 'AbortError') return {text:'', finish:'', aborted:true};
+    throw e;
+  } finally { clearTimeout(idle) }
 }
 
 async function generate(regen) {
@@ -295,35 +345,49 @@ async function generate(regen) {
   if (q.n >= lim) { setStatus(`오늘 생성 한도(${lim}회)에 도달했습니다. 자정 이후 다시 시도하세요.`, 'err'); return }
   const c = C[st.cat], v = vals();
   if (!c.f.some(f => f[2] && String(v[f[0]] || '').trim())) { setStatus('필수 항목을 하나 이상 채운 뒤 생성하세요.', 'err'); return }
-  busy = true; const cat = st.cat;
+  busy = true; const cat = st.cat, t0 = Date.now();
   ['genBtn','regenBtn','copyAi'].forEach(id => $(id).disabled = true);
-  setStatus(regen ? '같은 입력으로 다시 쓰는 중입니다… (보통 20~60초)' : '글을 쓰는 중입니다… (보통 20~60초)', 'busy');
+  setStatus('AI가 글을 구상하는 중입니다… 첫 문장이 나오기까지 20초~1분 걸릴 수 있습니다.', 'busy');
   q.n++; put(QKEY, q); drawQuota();
-  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 180000);
+  let last = '';
+  const tick = setInterval(() => { if (busy && !last) setStatus(`AI가 글을 구상하는 중입니다… (${Math.round((Date.now() - t0) / 1000)}초)`, 'busy') }, 1000);
+  const onText = t => {
+    last = t; if (st.cat !== cat) return;
+    const o = parseOut(t);
+    $('aiBody').value = o.body || (o.started ? '' : t);
+    drawStats();
+    setStatus(`작성 중… 본문 ${o.body.replace(/\s/g, '').length.toLocaleString()}자 (${Math.round((Date.now() - t0) / 1000)}초)`, 'busy');
+  };
+  const prm = prompt(regen), gen = {maxOutputTokens:16384};
   try {
-    const j = await callGemini({contents:[{role:'user',parts:[{text:prompt(regen)}]}],generationConfig:{responseMimeType:'application/json',maxOutputTokens:16384}}, ctl.signal);
-    const cand = j.candidates && j.candidates[0];
-    const text = (cand && cand.content && cand.content.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-    const o = parseJSON(text);
-    if (!o || typeof o.body !== 'string') throw new Error(cand && cand.finishReason === 'SAFETY' ? '안전 정책으로 응답이 차단되었습니다. 입력을 바꿔 다시 시도하세요.' : '응답을 읽지 못했습니다. 재생성을 눌러 다시 시도하세요.');
-    st.ai[cat] = {
-      titles:(Array.isArray(o.titles) ? o.titles : []).map(String).slice(0, 3),
-      body:o.body.replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim(),
-      tags:tagStr(Array.isArray(o.tags) ? o.tags : []),
-      photos:(Array.isArray(o.photos) ? o.photos : []).filter(p => p && p.section).map(p => ({section:String(p.section), shot:String(p.shot || '')})).slice(0, 15),
-      at:Date.now(), model:gs.model
-    };
+    let r;
+    try {
+      r = await streamGemini({contents:[{role:'user',parts:[{text:prm}]}], generationConfig:{...gen, thinkingConfig:{thinkingLevel:'low'}}}, onText, 120000);
+    } catch (e) {
+      if (e.status === 400 && /think/i.test(e.raw || '')) r = await streamGemini({contents:[{role:'user',parts:[{text:prm}]}], generationConfig:gen}, onText, 120000);
+      else throw e;
+    }
+    const o = parseOut(r.text || last);
+    if (r.finish === 'SAFETY') throw new Error('안전 정책으로 응답이 차단되었습니다. 입력을 바꿔 다시 시도하세요.');
+    if (!o.body || o.body.replace(/\s/g, '').length < 200) {
+      throw new Error(r.aborted ? '2분 동안 응답이 오지 않아 중단했습니다. 잠시 후 다시 시도하거나, 설정에서 모델을 gemini-3.5-flash-lite로 바꿔 보세요.' : '응답을 읽지 못했습니다. 재생성을 눌러 다시 시도하세요.');
+    }
+    st.ai[cat] = {titles:o.titles, body:o.body, tags:tagStr(o.tags), photos:o.photos, at:Date.now(), model:gs.model};
     save();
     busy = false;
-    if (st.cat === cat) { drawAi(); update(); setStatus(cand.finishReason === 'MAX_TOKENS' ? '글이 길어 끝부분이 잘렸을 수 있습니다. 목표 글자수를 줄이거나 재생성하세요.' : '생성했습니다. 본문을 직접 다듬어도 글자수와 키워드 밀도가 바로 반영됩니다.') }
+    if (st.cat === cat) {
+      drawAi(); update();
+      const sec = Math.round((Date.now() - t0) / 1000);
+      setStatus(r.aborted ? `응답이 중간에 끊겨 받은 부분까지만 저장했습니다 (${sec}초). 재생성을 권합니다.`
+        : r.finish === 'MAX_TOKENS' ? '글이 길어 끝부분이 잘렸을 수 있습니다. 목표 글자수를 줄이거나 재생성하세요.'
+        : `생성했습니다 (${sec}초). 본문을 직접 다듬어도 글자수와 키워드 밀도가 바로 반영됩니다.`, r.aborted ? 'err' : '');
+    }
   } catch (e) {
     busy = false;
-    const msg = e.name === 'AbortError' ? '응답이 너무 오래 걸려 중단했습니다. 다시 시도하세요.'
-      : e instanceof TypeError ? '연결하지 못했습니다. 인터넷 연결을 확인하세요. (claude.ai 미리보기 화면에서는 외부 연결이 막혀 있어, 버셀 등에 올린 주소에서만 생성할 수 있습니다.)'
-      : e.message;
+    const msg = e instanceof TypeError ? '연결하지 못했습니다. 인터넷 연결을 확인하세요. (claude.ai 미리보기 화면에서는 외부 연결이 막혀 있어, 버셀 등에 올린 주소에서만 생성할 수 있습니다.)' : e.message;
     if (st.cat === cat) { drawAi(); setStatus(msg, 'err') }
   } finally {
-    clearTimeout(timer); busy = false;
+    clearInterval(tick); busy = false;
     $('genBtn').disabled = false;
   }
 }
