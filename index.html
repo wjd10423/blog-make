@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>블로그 글 작성 도우미</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="top">
+  <div class="topline">
+    <span class="tab">네이버 블로그</span>
+    <div class="topr">
+      <span class="quota" id="quota" title="자정(내 컴퓨터 시간 기준)에 0으로 돌아갑니다">오늘 AI 생성 0/1500</span>
+      <button class="btn" type="button" id="openSet"><span class="dot" id="dot"></span>AI 연결 설정</button>
+    </div>
+  </div>
+  <h1>글 작성 도우미</h1>
+  <p>카테고리를 고르고 안내된 항목과 메모를 채우면, 제미나이가 목표 글자수와 핵심 키워드에 맞춘 블로그 글과 촬영 가이드를 만들어 줍니다.</p>
+  <nav class="cats" id="cats" aria-label="카테고리"></nav>
+</header>
+
+<main class="wrap">
+<section aria-label="입력">
+  <div class="guide">
+    <h2 id="gTitle"></h2>
+    <p id="gDesc"></p>
+    <div class="meter"><div class="bar"><i id="bar"></i></div><b id="cnt"></b></div>
+  </div>
+  <p class="sample" id="sampleNote" hidden>지금 채워진 내용은 예시입니다. 지우고 직접 입력하세요.</p>
+
+  <div class="seo">
+    <div class="f">
+      <label for="kw">핵심 키워드 <span class="opt">쉼표로 여러 개, 첫 번째가 메인</span></label>
+      <div class="inrow"><input id="kw" type="text" placeholder=""><button class="btn" type="button" id="kwSug">추천 넣기</button></div>
+    </div>
+    <div class="f">
+      <label for="goal">목표 글자수 <span class="opt">공백 제외</span></label>
+      <div class="inrow"><input id="goal" type="number" min="500" max="10000" step="100" inputmode="numeric"><span class="unit">자</span></div>
+    </div>
+  </div>
+
+  <form id="form" autocomplete="off"></form>
+
+  <div class="f">
+    <label for="memo">자유 메모 <span class="opt">선택</span></label>
+    <small>항목에 없는 내용, 강조하고 싶은 점, 말투 요청 등을 자유롭게 적으세요. AI 글에 반영됩니다.</small>
+    <textarea id="memo" rows="5" placeholder="예: 사장님이 직접 끓인 육수라고 하심. 아이 동반 좌석 있음. 말투는 친근하게."></textarea>
+  </div>
+
+  <div class="tips"><h2>발행 전 점검</h2><div id="tips"></div></div>
+  <div class="row">
+    <button class="btn" type="button" id="sampleBtn">예시 채우기</button>
+    <button class="btn warn" type="button" id="clearBtn">이 카테고리 비우기</button>
+  </div>
+</section>
+
+<section class="out" aria-label="결과">
+  <div class="sheet">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-t="ai" aria-selected="true">AI 글</button>
+      <button type="button" role="tab" data-t="photo" aria-selected="false">촬영 가이드</button>
+      <button type="button" role="tab" data-t="base" aria-selected="false">기본 초안</button>
+    </div>
+
+    <div id="miss" class="miss" hidden></div>
+
+    <div class="pane" data-p="ai">
+      <div class="gen">
+        <button class="btn p" type="button" id="genBtn">AI로 글 생성</button>
+        <button class="btn" type="button" id="regenBtn" disabled>재생성</button>
+        <button class="btn" type="button" id="copyAi" data-copy="ai" disabled>생성된 글 복사</button>
+      </div>
+      <p class="status" id="status" role="status"></p>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="sh"><span>글자수 <small>공백 제외</small></span><b id="cNo">0</b></div>
+          <div class="bar"><i id="cBar"></i></div>
+          <small id="cSub">공백 포함 0자 · 목표 0자</small>
+        </div>
+        <div class="stat">
+          <div class="sh"><span>키워드 밀도</span><small>참고용</small></div>
+          <ul class="kws" id="kws"></ul>
+        </div>
+      </div>
+
+      <div class="blk">
+        <div class="hd"><h2>제목 추천</h2></div>
+        <ul class="titles" id="aiTitles"><li class="empty">생성하면 SEO 제목 3개가 여기에 나옵니다.</li></ul>
+      </div>
+      <div class="blk">
+        <div class="hd"><h2>본문</h2><small>직접 고치면 글자수·밀도가 바로 다시 계산됩니다</small></div>
+        <textarea class="editor" id="aiBody" rows="18" placeholder="왼쪽 항목을 채우고 'AI로 글 생성'을 누르세요."></textarea>
+      </div>
+      <div class="blk">
+        <div class="hd"><h2>태그</h2><button class="cp" type="button" data-copy="aiTags">태그 복사</button></div>
+        <p class="tags" id="aiTags"></p>
+      </div>
+    </div>
+
+    <div class="pane" data-p="photo" hidden>
+      <p class="note" id="photoSrc"></p>
+      <ol class="shots" id="shots"></ol>
+    </div>
+
+    <div class="pane" data-p="base" hidden>
+      <p class="note">AI 없이 입력 항목만으로 만든 초안입니다.</p>
+      <div class="blk">
+        <div class="hd"><h2>제목 후보</h2></div>
+        <ul class="titles" id="titles"></ul>
+      </div>
+      <div class="blk">
+        <div class="hd"><h2>본문 초안</h2><button class="cp" type="button" data-copy="body">본문 복사</button></div>
+        <p class="body" id="body"></p>
+      </div>
+      <div class="blk">
+        <div class="hd"><h2>태그</h2><button class="cp" type="button" data-copy="tags">태그 복사</button></div>
+        <p class="tags" id="tags"></p>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<dialog id="setDlg" aria-labelledby="setTitle">
+  <form method="dialog" class="dlg" id="setForm">
+    <h2 id="setTitle">AI 연결 설정</h2>
+    <p class="note">API 키는 코드에 들어 있지 않습니다. 여기에 붙여 넣은 키는 <b>이 브라우저에만</b> 저장되고, 글을 생성할 때 Google Gemini API 주소(generativelanguage.googleapis.com)로만 보내집니다. 다른 서버로는 보내지 않습니다.</p>
+
+    <div class="f">
+      <label for="apiKey">Gemini API 키</label>
+      <small>Google AI Studio(aistudio.google.com)의 'Get API key'에서 발급받을 수 있습니다.</small>
+      <div class="inrow"><input id="apiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza…"><button class="btn" type="button" id="showKey">보기</button></div>
+    </div>
+    <div class="f">
+      <label for="model">모델</label>
+      <input id="model" type="text" list="models" spellcheck="false">
+      <datalist id="models">
+        <option value="gemini-3.8-flash">
+        <option value="gemini-flash-latest">
+        <option value="gemini-3.5-flash-lite">
+      </datalist>
+      <small>기본값은 gemini-3.8-flash입니다. 모델 이름이 바뀌면 여기서 고치세요.</small>
+    </div>
+    <div class="f">
+      <label for="limit">하루 생성 한도 표시</label>
+      <div class="inrow"><input id="limit" type="number" min="1" max="100000" inputmode="numeric"><span class="unit">회</span></div>
+    </div>
+
+    <div class="row">
+      <button class="btn p" type="button" id="saveKey">브라우저에 저장</button>
+      <button class="btn" type="button" id="testKey">연결 테스트</button>
+    </div>
+    <div class="row">
+      <button class="btn" type="button" id="exportKey">키 백업 파일로 저장</button>
+      <label class="btn file">백업 파일 불러오기<input type="file" id="importKey" accept=".txt,text/plain"></label>
+      <button class="btn warn" type="button" id="delKey">키 삭제</button>
+    </div>
+    <p class="status" id="setStatus" role="status"></p>
+    <div class="row end"><button class="btn" value="close">닫기</button></div>
+  </form>
+</dialog>
+
+<textarea id="hidden" aria-hidden="true" tabindex="-1"></textarea>
+<script src="app.js"></script>
+</body>
+</html>
